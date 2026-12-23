@@ -1,0 +1,13 @@
+{
+    "addGeoIpRu": true,
+    "addRuDomains": true,
+    "addRuDns": true,
+    "ruDnsServer": "77.88.8.8",
+    "routeRuDnsDirect": true,
+    "ensureSniffing": true,
+    "domainStrategy": "keep",
+    "extraDirectDomains": [],
+    "extraDirectIps": [],
+    "createBackup": true,
+    "indent": 4
+}

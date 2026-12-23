@@ -1,0 +1,11 @@
+*.bak
+*.bak.json
+*.fixed.json
+profiles/
+*profile*.json
+!config.json
+!package.json
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

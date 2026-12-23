@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happ / Xray JSON Patcher (локально)</title>
+<style>
+  :root {
+    --bg: #0f141b;
+    --panel: #161d26;
+    --panel-2: #1d2633;
+    --border: #2a3545;
+    --text: #e6edf3;
+    --muted: #93a1b1;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --ok: #22c55e;
+    --add: #38bdf8;
+    --warn: #f59e0b;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+  }
+  .badge {
+    font-size: 12px;
+    color: var(--ok);
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .subtitle {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px 18px;
+    align-items: start;
+  }
+  label.chk {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+  }
+  label.chk input { margin-top: 2px; accent-color: var(--accent); }
+  .field-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .inline-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  select, input[type="text"], textarea {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 7px;
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+  select:focus, input[type="text"]:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .editors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 900px) {
+    .editors { grid-template-columns: 1fr; }
+  }
+  .editor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .editor-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  textarea.code {
+    width: 100%;
+    height: 410px;
+    resize: vertical;
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    font-size: 12.5px;
+    line-height: 1.4;
+    tab-size: 4;
+  }
+  textarea.extra {
+    width: 100%;
+    height: 58px;
+    resize: vertical;
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12.5px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+    align-items: center;
+  }
+  button {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 7px 13px;
+    font-size: 13px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { border-color: var(--muted); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+  button.small { padding: 4px 9px; font-size: 12px; }
+  .log-box {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    margin: 0;
+  }
+  .log-add { color: var(--add); }
+  .log-ok { color: var(--ok); }
+  .log-warn { color: var(--warn); }
+  .log-err { color: var(--err); }
+  .log-skip { color: var(--muted); }
+  .drop-active {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
+  }
+  .toast {
+    font-size: 12.5px;
+    color: var(--ok);
+    margin-left: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Happ / Xray JSON Patcher</h1>
+      <p class="subtitle">Добавляет <code>geoip:ru</code>, RU DNS и прямые маршруты для <code>.ru</code>-сайтов, не трогая ключи VLESS/Reality в <code>outbounds</code>.</p>
+    </div>
+    <span class="badge">100% локально в браузере (без сети)</span>
+  </header>
+
+  <section class="card">
+    <div class="options-grid">
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <label class="chk"><input type="checkbox" id="optGeoIp" checked> <span>Добавить <code>geoip:ru</code> в <code>direct</code> (для TUN и IP-маршрутов)</span></label>
+        <label class="chk"><input type="checkbox" id="optRuDomains" checked> <span>Проверить/добавить зоны <code>ru</code>, <code>su</code>, <code>xn--p1ai</code>, <code>geosite:category-ru</code></span></label>
+        <label class="chk"><input type="checkbox" id="optSniffing" checked> <span>Проверить/включить <code>sniffing</code> в <code>socks</code>/<code>http</code> inbounds</span></label>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <label class="chk"><input type="checkbox" id="optRuDns" checked> <span>Добавить RU DNS для <code>.ru</code>-доменов в начало <code>dns.servers</code></span></label>
+        <div class="inline-row" style="padding-left:22px;">
+          <input type="text" id="optDnsIp" value="77.88.8.8" style="width:120px;" title="IP российского DNS">
+          <select id="dnsPreset" title="Быстрый выбор DNS">
+            <option value="77.88.8.8">Yandex (77.88.8.8)</option>
+            <option value="77.88.8.1">Yandex Safe (77.88.8.1)</option>
+            <option value="195.208.4.1">MSK-IX (195.208.4.1)</option>
+          </select>
+        </div>
+        <label class="chk"><input type="checkbox" id="optRouteDns" checked> <span>Направлять IP этого DNS в <code>direct</code> (если не покрыт CIDR)</span></label>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="field-row">
+          <span><code>routing.domainStrategy</code>:</span>
+          <select id="optStrategy">
+            <option value="keep">Оставить как есть (по умолчанию)</option>
+            <option value="IPIfNonMatch">IPIfNonMatch (рекомендуется для TUN)</option>
+            <option value="AsIs">AsIs</option>
+            <option value="IPOnDemand">IPOnDemand</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="inline-row" style="justify-content:space-between;">
+            <span>Свои домены / URL / IP в <code>direct</code> (по одному на строку):</span>
+            <button type="button" class="small" id="btnClearExtras">Очистить список</button>
+          </div>
+          <textarea class="extra" id="optExtras" placeholder="example.ru&#10;portal.example.ru&#10;https://service.example.com/path"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="btnPatch">Починить JSON</button>
+      <button type="button" id="btnLoadFile">Загрузить .json файл</button>
+      <input type="file" id="fileInput" accept=".json,application/json" style="display:none;">
+      <button type="button" id="btnClear">Очистить</button>
+      <span class="toast" id="statusToast"></span>
+    </div>
+  </section>
+
+  <section class="editors">
+    <div class="card" id="dropCard">
+      <div class="editor-head">
+        <span class="editor-title">Исходный JSON (вставьте из Happ или перетащите .json)</span>
+        <button type="button" class="small" id="btnPaste">Вставить из буфера</button>
+      </div>
+      <textarea class="code" id="inputJson" placeholder='Вставьте JSON-профиль Happ / Xray сюда...'></textarea>
+    </div>
+
+    <div class="card">
+      <div class="editor-head">
+        <span class="editor-title">Готовый исправленный JSON</span>
+        <div class="inline-row">
+          <button type="button" class="small" id="btnCopy">Скопировать</button>
+          <button type="button" class="small" id="btnDownload">Скачать .json</button>
+        </div>
+      </div>
+      <textarea class="code" id="outputJson" readonly placeholder="Здесь появится обновлённый JSON..."></textarea>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="editor-head" style="margin-bottom:6px;">
+      <span class="editor-title">Журнал изменений</span>
+    </div>
+    <pre class="log-box" id="logOutput"><span class="log-skip">Вставьте JSON слева и нажмите «Починить JSON».</span></pre>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+const DEFAULT_RU_DOMAINS = [
+  'domain:ru',
+  'domain:su',
+  'domain:xn--p1ai',
+  'geosite:category-ru',
+];
+
+const DEFAULT_OPTIONS = {
+  addGeoIpRu: true,
+  addRuDomains: true,
+  addRuDns: true,
+  ruDnsServer: '77.88.8.8',
+  routeRuDnsDirect: true,
+  ensureSniffing: true,
+  domainStrategy: 'keep', // 'keep' | 'AsIs' | 'IPIfNonMatch' | 'IPOnDemand'
+  extraDirectDomains: [],
+  extraDirectIps: [],
+  indent: 4,
+};
+
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isValidIpv4(str) {
+  if (typeof str !== 'string') return false;
+  const m = str.trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  for (let i = 1; i <= 4; i++) {
+    const n = Number(m[i]);
+    if (n < 0 || n > 255) return false;
+  }
+  return true;
+}
+
+function isValidIpv4Cidr(str) {
+  if (typeof str !== 'string') return false;
+  const parts = str.trim().split('/');
+  if (parts.length !== 2) return false;
+  if (!isValidIpv4(parts[0])) return false;
+  if (!/^\d{1,2}$/.test(parts[1])) return false;
+  const prefix = Number(parts[1]);
+  return prefix >= 0 && prefix <= 32;
+}
+
+function ipv4ToInt(ip) {
+  const parts = ip.trim().split('.').map(Number);
+  return (((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0);
+}
+
+function isIpv4CoveredByEntry(ip, entry) {
+  if (typeof entry !== 'string') return false;
+  const e = entry.trim();
+  if (e === ip) return true;
+  if (isValidIpv4Cidr(e)) {
+    const parts = e.split('/');
+    const baseIp = parts[0];
+    const prefix = Number(parts[1]);
+    const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+    return (ipv4ToInt(ip) & mask) === (ipv4ToInt(baseIp) & mask);
+  }
+  return false;
+}
+
+function hasExtraMatcher(rule) {
+  const extraKeys = ['port', 'sourcePort', 'network', 'source', 'user', 'inboundTag', 'protocol', 'attrs'];
+  for (let i = 0; i < extraKeys.length; i++) {
+    const val = rule[extraKeys[i]];
+    if (val !== undefined && val !== null && !(Array.isArray(val) && val.length === 0) && val !== '') {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isPureDirectDomainRule(rule, directTag) {
+  return (
+    isPlainObject(rule) &&
+    rule.outboundTag === directTag &&
+    Array.isArray(rule.domain) &&
+    (!Array.isArray(rule.ip) || rule.ip.length === 0) &&
+    !hasExtraMatcher(rule)
+  );
+}
+
+function isPureDirectIpRule(rule, directTag) {
+  return (
+    isPlainObject(rule) &&
+    rule.outboundTag === directTag &&
+    Array.isArray(rule.ip) &&
+    (!Array.isArray(rule.domain) || rule.domain.length === 0) &&
+    !hasExtraMatcher(rule)
+  );
+}
+
+function findDirectTag(cfg) {
+  if (Array.isArray(cfg.outbounds)) {
+    const exact = cfg.outbounds.find(function (o) {
+      return isPlainObject(o) && o.protocol === 'freedom' && o.tag === 'direct';
+    });
+    if (exact) return exact.tag;
+    const anyFreedom = cfg.outbounds.find(function (o) {
+      return isPlainObject(o) && o.protocol === 'freedom' && typeof o.tag === 'string' && o.tag.trim();
+    });
+    if (anyFreedom) return anyFreedom.tag;
+  }
+  return 'direct';
+}
+
+function findIpCoveringRule(ip, rules, directTag) {
+  const isV4 = isValidIpv4(ip);
+  const ipNorm = ip.trim();
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (!isPureDirectIpRule(rule, directTag)) continue;
+    for (let j = 0; j < rule.ip.length; j++) {
+      const entry = String(rule.ip[j] || '').trim();
+      if (entry === ipNorm || entry === ipNorm + '/32') {
+        return { rule: rule, entry: entry, index: i };
+      }
+      if (isV4 && isIpv4CoveredByEntry(ipNorm, entry)) {
+        return { rule: rule, entry: entry, index: i };
+      }
+    }
+  }
+  return null;
+}
+
+function normalizeUserEntry(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.startsWith('#') || s.startsWith('//')) return null;
+
+  // Explicit Xray prefixes
+  if (/^(domain|full|keyword|regexp|geosite):/i.test(s)) {
+    const idx = s.indexOf(':');
+    const prefix = s.slice(0, idx).toLowerCase();
+    const rest = s.slice(idx + 1).trim();
+    if (!rest) return null;
+    return { kind: 'domain', value: prefix + ':' + rest };
+  }
+  if (/^geoip:/i.test(s)) {
+    const rest = s.slice(6).trim().toLowerCase();
+    if (!rest) return null;
+    return { kind: 'ip', value: 'geoip:' + rest };
+  }
+  if (isValidIpv4(s)) {
+    return { kind: 'ip', value: s + '/32' };
+  }
+  if (isValidIpv4Cidr(s)) {
+    return { kind: 'ip', value: s };
+  }
+
+  // Strip URL scheme, path, query, hash, and port
+  let host = s.replace(/^https?:\/\//i, '');
+  host = host.replace(/[/?#].*$/, '');
+  host = host.replace(/:\d+$/, '');
+  host = host.replace(/\.+$/, '').trim().toLowerCase();
+
+  if (isValidIpv4(host)) {
+    return { kind: 'ip', value: host + '/32' };
+  }
+  if (!host || /\s/.test(host) || host.indexOf('..') !== -1 || !/^[a-z0-9.-]+$/i.test(host)) {
+    return { kind: 'invalid', value: s };
+  }
+  return { kind: 'domain', value: 'domain:' + host };
+}
+
+function findSafeInsertIndex(rules, directTag) {
+  // Insert right after leading diagnostics, DNS-proxy, and block rules so
+  // custom direct rules override later proxy catch-all rules without
+  // breaking adblock or explicit DNS-over-proxy rules.
+  let idx = 0;
+  for (let i = 0; i < rules.length && i < 6; i++) {
+    const r = rules[i];
+    if (!isPlainObject(r)) break;
+    const isBlock = r.outboundTag === 'block';
+    const isDiag = typeof r.ruleTag === 'string' && r.ruleTag.toLowerCase().indexOf('diag') !== -1;
+    const isDnsProxy =
+      r.outboundTag !== directTag &&
+      Array.isArray(r.domain) &&
+      r.domain.length > 0 &&
+      r.domain.every(function (d) {
+        return String(d || '').toLowerCase().indexOf('full:') === 0;
+      }) &&
+      r.domain.some(function (d) {
+        const s = String(d || '').toLowerCase();
+        return s.indexOf('dns.google') !== -1 || s.indexOf('cloudflare-dns.com') !== -1;
+      });
+    const isBtDirect =
+      r.outboundTag === directTag &&
+      Array.isArray(r.protocol) &&
+      r.protocol.indexOf('bittorrent') !== -1;
+    if (isBlock || isDiag || isDnsProxy || isBtDirect) {
+      idx = i + 1;
+    } else {
+      break;
+    }
+  }
+  return idx;
+}
+
+function findRuDirectDomainSet(rules, directTag) {
+  const seen = new Set();
+  for (let i = 0; i < rules.length; i++) {
+    const r = rules[i];
+    if (!isPureDirectDomainRule(r, directTag)) continue;
+    for (let j = 0; j < r.domain.length; j++) {
+      seen.add(String(r.domain[j] || '').trim().toLowerCase());
+    }
+  }
+  return seen;
+}
+
+function isXrayConfigObject(obj) {
+  if (!isPlainObject(obj)) return false;
+  return Boolean(obj.outbounds || obj.routing || obj.dns || obj.inbounds);
+}
+
+function cloneJson(val) {
+  return JSON.parse(JSON.stringify(val));
+}
+
+function patchSingleConfig(inputCfg, userOptions) {
+  const opts = Object.assign({}, DEFAULT_OPTIONS, userOptions || {});
+  const cfg = cloneJson(inputCfg);
+  const logs = [];
+  let changed = false;
+
+  const remark = typeof cfg.remarks === 'string' && cfg.remarks.trim() ? cfg.remarks.trim() : 'без названия';
+  if (!isXrayConfigObject(cfg)) {
+    logs.push({ level: 'skip', text: 'Пропущен объект (не похож на конфиг Xray/Happ).' });
+    return { config: cfg, changed: false, logs: logs, remark: remark };
+  }
+
+  const directTag = findDirectTag(cfg);
+  if (!isPlainObject(cfg.routing)) {
+    cfg.routing = { domainStrategy: 'AsIs', rules: [] };
+    changed = true;
+    logs.push({ level: 'add', text: 'Создана отсутствовавшая секция routing.' });
+  }
+  if (!Array.isArray(cfg.routing.rules)) {
+    cfg.routing.rules = [];
+    changed = true;
+  }
+
+  const rules = cfg.routing.rules;
+
+  // 1. Optional domainStrategy override
+  const allowedStrategies = ['AsIs', 'IPIfNonMatch', 'IPOnDemand'];
+  if (opts.domainStrategy && opts.domainStrategy !== 'keep' && allowedStrategies.indexOf(opts.domainStrategy) !== -1) {
+    const prev = cfg.routing.domainStrategy || 'не задано';
+    if (cfg.routing.domainStrategy !== opts.domainStrategy) {
+      cfg.routing.domainStrategy = opts.domainStrategy;
+      changed = true;
+      logs.push({ level: 'add', text: 'routing.domainStrategy: ' + prev + ' -> ' + opts.domainStrategy });
+    } else {
+      logs.push({ level: 'ok', text: 'routing.domainStrategy уже стоит: ' + opts.domainStrategy });
+    }
+  }
+
+  // 2. Ensure sniffing on socks/http inbounds
+  if (opts.ensureSniffing && Array.isArray(cfg.inbounds)) {
+    let sniffUpdated = 0;
+    for (let i = 0; i < cfg.inbounds.length; i++) {
+      const ib = cfg.inbounds[i];
+      if (!isPlainObject(ib)) continue;
+      if (ib.protocol !== 'socks' && ib.protocol !== 'http') continue;
+      if (!isPlainObject(ib.sniffing) || ib.sniffing.enabled !== true) {
+        ib.sniffing = {
+          enabled: true,
+          destOverride: ['http', 'tls', 'quic'],
+          routeOnly: true,
+        };
+        sniffUpdated++;
+        changed = true;
+      }
+    }
+    if (sniffUpdated > 0) {
+      logs.push({ level: 'add', text: 'Включён sniffing на ' + sniffUpdated + ' inbound(s).' });
+    } else {
+      logs.push({ level: 'ok', text: 'sniffing во inbounds уже включён.' });
+    }
+  }
+
+  // 3. Parse extra user entries (domains & IPs/CIDRs)
+  const extraDomains = [];
+  const extraIps = [];
+  const invalidEntries = [];
+  const rawExtras = []
+    .concat(Array.isArray(opts.extraDirectDomains) ? opts.extraDirectDomains : [])
+    .concat(Array.isArray(opts.extraDirectIps) ? opts.extraDirectIps : []);
+
+  const seenExtras = new Set();
+  for (let i = 0; i < rawExtras.length; i++) {
+    const parsed = normalizeUserEntry(rawExtras[i]);
+    if (!parsed) continue;
+    if (parsed.kind === 'invalid') {
+      invalidEntries.push(parsed.value);
+      continue;
+    }
+    const key = parsed.kind + ':' + parsed.value.toLowerCase();
+    if (seenExtras.has(key)) continue;
+    seenExtras.add(key);
+    if (parsed.kind === 'domain') extraDomains.push(parsed.value);
+    if (parsed.kind === 'ip') extraIps.push(parsed.value);
+  }
+  if (invalidEntries.length > 0) {
+    logs.push({ level: 'warn', text: 'Пропущены некорректные записи: ' + invalidEntries.join(', ') });
+  }
+
+  // 4. Add missing base RU domain rules (domain:ru, domain:su, domain:xn--p1ai, geosite:category-ru)
+  const existingDirectDomains = findRuDirectDomainSet(rules, directTag);
+  if (opts.addRuDomains) {
+    const missingRu = DEFAULT_RU_DOMAINS.filter(function (d) {
+      return !existingDirectDomains.has(d.toLowerCase());
+    });
+    if (missingRu.length > 0) {
+      const insertAt = findSafeInsertIndex(rules, directTag);
+      rules.splice(insertAt, 0, {
+        type: 'field',
+        domain: missingRu,
+        outboundTag: directTag,
+        ruleTag: 'ru-domains-direct',
+      });
+      missingRu.forEach(function (d) { existingDirectDomains.add(d.toLowerCase()); });
+      changed = true;
+      logs.push({ level: 'add', text: 'Добавлены RU-домены в ' + directTag + ': ' + missingRu.join(', ') });
+    } else {
+      logs.push({ level: 'ok', text: 'Базовые RU-зоны (ru, su, xn--p1ai, category-ru) уже есть в ' + directTag + '.' });
+    }
+  }
+
+  // 5. Add extra user direct domains (insert near top after block/diag/dns-proxy)
+  if (extraDomains.length > 0) {
+    const existingCustomRule = rules.find(function (r) {
+      return isPureDirectDomainRule(r, directTag) && r.ruleTag === 'custom-ru-direct';
+    });
+    const toAdd = extraDomains.filter(function (d) {
+      return !existingDirectDomains.has(d.toLowerCase());
+    });
+    if (toAdd.length > 0) {
+      if (existingCustomRule) {
+        for (let i = 0; i < toAdd.length; i++) {
+          existingCustomRule.domain.push(toAdd[i]);
+        }
+      } else {
+        const insertAt = findSafeInsertIndex(rules, directTag);
+        rules.splice(insertAt, 0, {
+          type: 'field',
+          domain: toAdd,
+          outboundTag: directTag,
+          ruleTag: 'custom-ru-direct',
+        });
+      }
+      changed = true;
+      logs.push({ level: 'add', text: 'Добавлены свои домены в ' + directTag + ': ' + toAdd.join(', ') });
+    } else {
+      logs.push({ level: 'ok', text: 'Все указанные свои домены уже есть в ' + directTag + '.' });
+    }
+  }
+
+  // 6. Add geoip:ru (and any extra user IPs) to direct IP rule
+  const hasGeoIpRu = rules.some(function (r) {
+    return isPureDirectIpRule(r, directTag) && r.ip.some(function (x) {
+      return String(x || '').trim().toLowerCase() === 'geoip:ru';
+    });
+  });
+
+  if (opts.addGeoIpRu) {
+    if (!hasGeoIpRu) {
+      const privateRule = rules.find(function (r) {
+        return isPureDirectIpRule(r, directTag) && r.ip.some(function (x) {
+          return String(x || '').trim().toLowerCase() === 'geoip:private';
+        });
+      });
+      if (privateRule) {
+        privateRule.ip.push('geoip:ru');
+      } else {
+        const insertAt = findSafeInsertIndex(rules, directTag);
+        rules.splice(insertAt, 0, {
+          type: 'field',
+          ip: ['geoip:ru'],
+          outboundTag: directTag,
+          ruleTag: 'ru-geoip-direct',
+        });
+      }
+      changed = true;
+      logs.push({ level: 'add', text: 'Добавлено правило geoip:ru -> ' + directTag + '.' });
+    } else {
+      logs.push({ level: 'ok', text: 'geoip:ru уже есть в ' + directTag + '.' });
+    }
+  }
+
+  if (extraIps.length > 0) {
+    const newIps = [];
+    for (let i = 0; i < extraIps.length; i++) {
+      const ipEntry = extraIps[i];
+      const probe = ipEntry.endsWith('/32') ? ipEntry.slice(0, -3) : ipEntry;
+      if (probe.indexOf('/') === -1 && isValidIpv4(probe) && findIpCoveringRule(probe, rules, directTag)) {
+        continue;
+      }
+      const exactExists = rules.some(function (r) {
+        return isPureDirectIpRule(r, directTag) && r.ip.some(function (x) {
+          return String(x || '').trim().toLowerCase() === ipEntry.toLowerCase();
+        });
+      });
+      if (!exactExists) newIps.push(ipEntry);
+    }
+    if (newIps.length > 0) {
+      const existingCustomIp = rules.find(function (r) {
+        return isPureDirectIpRule(r, directTag) && r.ruleTag === 'custom-ip-direct';
+      });
+      if (existingCustomIp) {
+        newIps.forEach(function (x) { existingCustomIp.ip.push(x); });
+      } else {
+        const insertAt = findSafeInsertIndex(rules, directTag);
+        rules.splice(insertAt, 0, {
+          type: 'field',
+          ip: newIps,
+          outboundTag: directTag,
+          ruleTag: 'custom-ip-direct',
+        });
+      }
+      changed = true;
+      logs.push({ level: 'add', text: 'Добавлены свои IP/CIDR в ' + directTag + ': ' + newIps.join(', ') });
+    } else {
+      logs.push({ level: 'ok', text: 'Все указанные свои IP/CIDR уже покрываются direct-правилами.' });
+    }
+  }
+
+  // 7. Add Russian DNS server for RU domains (+ direct route for that DNS IP if needed)
+  if (opts.addRuDns) {
+    const dnsIp = String(opts.ruDnsServer || '77.88.8.8').trim();
+    if (!dnsIp) {
+      logs.push({ level: 'warn', text: 'RU DNS не указан — шаг пропущен.' });
+    } else {
+      if (!isPlainObject(cfg.dns)) {
+        cfg.dns = { servers: ['1.1.1.1', '8.8.8.8'] };
+        changed = true;
+      }
+      if (!Array.isArray(cfg.dns.servers)) {
+        cfg.dns.servers = [];
+        changed = true;
+      }
+
+      const targetDnsDomains = DEFAULT_RU_DOMAINS.slice();
+      for (let i = 0; i < extraDomains.length; i++) {
+        const d = extraDomains[i];
+        if (!/\.(ru|su|xn--p1ai)$/i.test(d) && targetDnsDomains.indexOf(d) === -1) {
+          targetDnsDomains.push(d);
+        }
+      }
+
+      let existingObjIdx = -1;
+      for (let i = 0; i < cfg.dns.servers.length; i++) {
+        const srv = cfg.dns.servers[i];
+        if (isPlainObject(srv) && String(srv.address || '').trim() === dnsIp && Array.isArray(srv.domains)) {
+          existingObjIdx = i;
+          break;
+        }
+      }
+
+      if (existingObjIdx >= 0) {
+        const srvObj = cfg.dns.servers[existingObjIdx];
+        const lowerSet = new Set(srvObj.domains.map(function (x) { return String(x || '').trim().toLowerCase(); }));
+        const missing = targetDnsDomains.filter(function (x) { return !lowerSet.has(x.toLowerCase()); });
+        if (missing.length > 0) {
+          missing.forEach(function (x) { srvObj.domains.push(x); });
+          changed = true;
+          logs.push({ level: 'add', text: 'Обновлён DNS ' + dnsIp + ' (добавлены: ' + missing.join(', ') + ').' });
+        } else {
+          logs.push({ level: 'ok', text: 'RU DNS ' + dnsIp + ' для RU-доменов уже настроен.' });
+        }
+      } else {
+        cfg.dns.servers.unshift({
+          address: dnsIp,
+          domains: targetDnsDomains,
+        });
+        changed = true;
+        logs.push({ level: 'add', text: 'Добавлен RU DNS ' + dnsIp + ' в начало dns.servers (' + targetDnsDomains.join(', ') + ').' });
+      }
+
+      if (opts.routeRuDnsDirect && isValidIpv4(dnsIp)) {
+        const covered = findIpCoveringRule(dnsIp, rules, directTag);
+        if (covered) {
+          logs.push({ level: 'ok', text: 'IP DNS ' + dnsIp + ' уже входит в direct (' + covered.entry + ').' });
+        } else {
+          const insertAt = findSafeInsertIndex(rules, directTag);
+          rules.splice(insertAt, 0, {
+            type: 'field',
+            ip: [dnsIp + '/32'],
+            outboundTag: directTag,
+            ruleTag: 'ru-dns-direct',
+          });
+          changed = true;
+          logs.push({ level: 'add', text: 'Добавлен маршрут ' + dnsIp + '/32 -> ' + directTag + ' для RU DNS.' });
+        }
+      }
+    }
+  }
+
+  logs.push({ level: 'ok', text: 'Секция outbounds (ключи/сервер) не изменена.' });
+  return { config: cfg, changed: changed, logs: logs, remark: remark };
+}
+
+function patchAnyHappJson(parsed, userOptions) {
+  if (Array.isArray(parsed)) {
+    const outArr = [];
+    let anyChanged = false;
+    const reports = [];
+    for (let i = 0; i < parsed.length; i++) {
+      const res = patchSingleConfig(parsed[i], userOptions);
+      outArr.push(res.config);
+      if (res.changed) anyChanged = true;
+      reports.push(res);
+    }
+    return { data: outArr, changed: anyChanged, reports: reports, isArray: true };
+  }
+  const single = patchSingleConfig(parsed, userOptions);
+  return { data: single.config, changed: single.changed, reports: [single], isArray: false };
+}
+
+  var lastFileName = 'happ-profile.fixed.json';
+
+  function el(id) { return document.getElementById(id); }
+
+  function showToast(msg, isError) {
+    var t = el('statusToast');
+    t.textContent = msg;
+    t.style.color = isError ? 'var(--err)' : 'var(--ok)';
+    if (msg) {
+      setTimeout(function () {
+        if (t.textContent === msg) t.textContent = '';
+      }, 3500);
+    }
+  }
+
+  function renderLogs(lines) {
+    var box = el('logOutput');
+    box.innerHTML = '';
+    for (var i = 0; i < lines.length; i++) {
+      var span = document.createElement('div');
+      var lv = lines[i].level || 'skip';
+      span.className = 'log-' + lv;
+      var pfx = lv === 'add' ? '[+] ' : lv === 'ok' ? '[=] ' : lv === 'warn' ? '[!] ' : lv === 'err' ? '[X] ' : '[-] ';
+      span.textContent = pfx + lines[i].text;
+      box.appendChild(span);
+    }
+  }
+
+  function getOptions() {
+    var rawExtras = el('optExtras').value.split(/[\r\n,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    return {
+      addGeoIpRu: el('optGeoIp').checked,
+      addRuDomains: el('optRuDomains').checked,
+      addRuDns: el('optRuDns').checked,
+      ruDnsServer: el('optDnsIp').value.trim() || '77.88.8.8',
+      routeRuDnsDirect: el('optRouteDns').checked,
+      ensureSniffing: el('optSniffing').checked,
+      domainStrategy: el('optStrategy').value,
+      extraDirectDomains: rawExtras,
+      indent: 4
+    };
+  }
+
+  function runPatch() {
+    var raw = el('inputJson').value.replace(/^\uFEFF/, '').trim();
+    if (!raw) {
+      renderLogs([{ level: 'warn', text: 'Поле исходного JSON пустое.' }]);
+      return;
+    }
+    var parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      el('outputJson').value = '';
+      renderLogs([{ level: 'err', text: 'Ошибка синтаксиса JSON: ' + err.message }]);
+      showToast('Невалидный JSON', true);
+      return;
+    }
+
+    var res = patchAnyHappJson(parsed, getOptions());
+    el('outputJson').value = JSON.stringify(res.data, null, 4) + '\n';
+
+    var logLines = [];
+    for (var i = 0; i < res.reports.length; i++) {
+      var rep = res.reports[i];
+      if (res.isArray) {
+        logLines.push({ level: 'skip', text: '--- Профиль #' + (i + 1) + ': ' + rep.remark + ' ---' });
+      } else {
+        logLines.push({ level: 'skip', text: '--- Профиль: ' + rep.remark + ' ---' });
+      }
+      for (var j = 0; j < rep.logs.length; j++) {
+        logLines.push(rep.logs[j]);
+      }
+    }
+    renderLogs(logLines);
+    showToast(res.changed ? 'JSON обновлён!' : 'Уже всё настроено (изменений не потребовалось)');
+  }
+
+  el('dnsPreset').addEventListener('change', function () {
+    el('optDnsIp').value = this.value;
+  });
+
+  el('btnClearExtras').addEventListener('click', function () {
+    el('optExtras').value = '';
+  });
+
+  el('btnPatch').addEventListener('click', runPatch);
+
+  el('btnClear').addEventListener('click', function () {
+    el('inputJson').value = '';
+    el('outputJson').value = '';
+    renderLogs([{ level: 'skip', text: 'Очищено. Вставьте JSON слева и нажмите «Починить JSON».' }]);
+  });
+
+  el('btnCopy').addEventListener('click', function () {
+    var text = el('outputJson').value;
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast('Скопировано в буфер обмена!');
+      }).catch(function () {
+        el('outputJson').select();
+        document.execCommand('copy');
+        showToast('Скопировано!');
+      });
+    } else {
+      el('outputJson').select();
+      document.execCommand('copy');
+      showToast('Скопировано!');
+    }
+  });
+
+  el('btnPaste').addEventListener('click', function () {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(function (txt) {
+        el('inputJson').value = txt;
+        runPatch();
+      }).catch(function () {
+        showToast('Нажмите Ctrl+V прямо в поле ввода', true);
+      });
+    } else {
+      showToast('Нажмите Ctrl+V прямо в поле ввода', true);
+    }
+  });
+
+  el('btnDownload').addEventListener('click', function () {
+    var text = el('outputJson').value;
+    if (!text) return;
+    var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = lastFileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  function loadFileObj(file) {
+    if (!file) return;
+    var base = file.name.replace(/\.json$/i, '');
+    lastFileName = base + '.fixed.json';
+    var reader = new FileReader();
+    reader.onload = function () {
+      el('inputJson').value = String(reader.result || '');
+      runPatch();
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  el('btnLoadFile').addEventListener('click', function () {
+    el('fileInput').click();
+  });
+  el('fileInput').addEventListener('change', function () {
+    if (this.files && this.files[0]) loadFileObj(this.files[0]);
+    this.value = '';
+  });
+
+  var drop = el('dropCard');
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) {
+      e.preventDefault();
+      drop.classList.add('drop-active');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) {
+      e.preventDefault();
+      drop.classList.remove('drop-active');
+    });
+  });
+  drop.addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      loadFileObj(e.dataTransfer.files[0]);
+    }
+  });
+})();
+</script>
+</body>
+</html>
